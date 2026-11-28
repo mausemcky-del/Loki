@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#090d16" />
+  <meta name="google" content="notranslate" />
+  <title>Standoff Android 3D</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: rgba(245, 158, 11, 0.4);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #090d16;
+      color: #f8fafc;
+      font-family: Roboto, system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+    }
+
+    #appRoot {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #090d16;
+    }
+    @media (orientation: portrait) {
+      #appRoot {
+        width: 100vh;
+        height: 100vw;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%) rotate(90deg);
+        transform-origin: center center;
+      }
+    }
+
+    #gameCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+
+    .screen {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at center, #152036 0%, #080b12 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 16px 24px;
+      text-align: center;
+      z-index: 100;
+    }
+    .hidden {
+      display: none !important;
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      color: #fbbf24;
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      padding: 4px 12px;
+      border-radius: 20px;
+    }
+    h1 {
+      font-size: 25px;
+      font-weight: 900;
+      letter-spacing: 0.8px;
+    }
+    .sub {
+      max-width: 520px;
+      font-size: 12px;
+      color: #94a3b8;
+      line-height: 1.35;
+    }
+
+    .wep-row {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      margin: 2px 0;
+    }
+    .wep-card {
+      min-width: 86px;
+      background: #1a2438;
+      color: #e2e8f0;
+      border: 2px solid #334155;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .wep-card.active {
+      border-color: #f59e0b;
+      color: #fbbf24;
+      background: #2b2110;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      margin-top: 4px;
+      flex-wrap: wrap;
+    }
+    .btn-play {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #090d16;
+      border-radius: 14px;
+      padding: 13px 34px;
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+    }
+    .btn-sec {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1.5px solid #475569;
+      border-radius: 14px;
+      padding: 12px 18px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    #crosshair {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 26px;
+      height: 26px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 25;
+      display: none;
+    }
+    #crosshair::before, #crosshair::after {
+      content: "";
+      position: absolute;
+      background: #ffffff;
+      box-shadow: 0 0 4px #000;
+    }
+    #crosshair::before { left: 12px; top: 0; width: 2px; height: 26px; }
+    #crosshair::after { top: 12px; left: 0; width: 26px; height: 2px; }
+    #crosshair.hit::before, #crosshair.hit::after { background: #ef4444; }
+
+    #hud {
+      position: absolute;
+      top: 10px;
+      left: 14px;
+      right: 14px;
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      z-index: 40;
+      pointer-events: none;
+    }
+    .hud-box {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    #pauseBtn {
+      pointer-events: auto;
+      background: #1e293b;
+      color: #fff;
+      border: 1.5px solid #64748b;
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    #touchLayer {
+      position: absolute;
+      inset: 0;
+      display: none;
+      z-index: 30;
+    }
+    #lookZone {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 32%;
+      z-index: 31;
+    }
+    #stickArea {
+      position: absolute;
+      left: 20px;
+      bottom: 18px;
+      width: 128px;
+      height: 128px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.08);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      z-index: 35;
+    }
+    #stickKnob {
+      position: absolute;
+      left: 39px;
+      top: 39px;
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      background: rgba(245, 158, 11, 0.88);
+      border: 2px solid #fef08a;
+    }
+    #rightPad {
+      position: absolute;
+      right: 20px;
+      bottom: 18px;
+      display: flex;
+      align-items: flex-end;
+      gap: 12px;
+      z-index: 35;
+    }
+    .side-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .act-btn {
+      background: rgba(15, 23, 42, 0.9);
+      color: #f8fafc;
+      border: 1.5px solid #64748b;
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    #fireBtn {
+      width: 94px;
+      height: 94px;
+      border-radius: 50%;
+      background: #dc2626;
+      border: 3px solid #fecaca;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 900;
+      box-shadow: 0 0 18px rgba(220, 38, 38, 0.5);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="notranslate">
+  <div id="appRoot">
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="hud">
+      <div class="hud-box" id="hudLeft">Волна: 1 | Фраги: 0</div>
+      <div class="hud-box" id="hudRight">HP: 100 | AKR: 30/30</div>
+      <div id="pauseBtn" role="button" tabindex="0">ПАУЗА</div>
+    </div>
+
+    <div id="crosshair"></div>
+
+    <div id="touchLayer">
+      <div id="lookZone"></div>
+      <div id="stickArea"><div id="stickKnob"></div></div>
+      <div id="rightPad">
+        <div class="side-stack">
+          <div class="act-btn" id="switchBtn" role="button" tabindex="0">ОРУЖИЕ</div>
+          <div class="act-btn" id="reloadBtn" role="button" tabindex="0">РЕЛОАД</div>
+        </div>
+        <div id="fireBtn" role="button" tabindex="0">ОГОНЬ</div>
+      </div>
+    </div>
+
+    <div id="menuScreen" class="screen">
+      <div class="badge">STANDOFF 3D</div>
+      <h1>STANDOFF 3D ARENA</h1>
+      <p class="sub">
+        Левый стик — движение, свайп справа — обзор, «ОГОНЬ» — стрельба. Собирай зелёные аптечки и жёлтые патроны.
+      </p>
+      <div class="wep-row" id="weaponRow">
+        <div id="wep-akr" class="wep-card active" role="button" tabindex="0">AKR</div>
+        <div id="wep-mp7" class="wep-card" role="button" tabindex="0">MP7</div>
+        <div id="wep-awm" class="wep-card" role="button" tabindex="0">AWM</div>
+      </div>
+      <p class="sub">Рекорд фрагов: <strong id="bestText">0</strong></p>
+      <div class="btn-row">
+        <div id="startBtn" class="btn-play" role="button" tabindex="0">В БОЙ</div>
+        <div id="fsBtn" class="btn-sec" role="button" tabindex="0">НА ВЕСЬ ЭКРАН</div>
+      </div>
+    </div>
+
+    <div id="pauseScreen" class="screen hidden">
+      <h1>ПАУЗА</h1>
+      <div class="btn-row">
+        <div id="resumeBtn" class="btn-play" role="button" tabindex="0">ПРОДОЛЖИТЬ</div>
+        <div id="menuFromPauseBtn" class="btn-sec" role="button" tabindex="0">В МЕНЮ</div>
+      </div>
+    </div>
+
+    <div id="overScreen" class="screen hidden">
+      <h1>ТЫ ПОГИБ</h1>
+      <p class="sub" id="overSummary">Волна: 1 | Фраги: 0</p>
+      <div class="btn-row">
+        <div id="retryBtn" class="btn-play" role="button" tabindex="0">ЗАНОВО</div>
+        <div id="menuFromOverBtn" class="btn-sec" role="button" tabindex="0">В МЕНЮ</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const WEAPONS = {
+        akr: { name: 'AKR', mag: 30, delay: 0.14, dmg: 26, spread: 0.025, reload: 1.1, color: '#fbbf24' },
+        mp7: { name: 'MP7', mag: 36, delay: 0.085, dmg: 17, spread: 0.05,  reload: 0.9, color: '#38bdf8' },
+        awm: { name: 'AWM', mag: 5,  delay: 0.65, dmg: 95, spread: 0.004, reload: 1.4, color: '#c084fc' }
+      };
+      const WEP_LIST = ['akr', 'mp7', 'awm'];
+
+      const appRoot = document.getElementById('appRoot');
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const menuScreen = document.getElementById('menuScreen');
+      const pauseScreen = document.getElementById('pauseScreen');
+      const overScreen = document.getElementById('overScreen');
+      const hud = document.getElementById('hud');
+      const crosshair = document.getElementById('crosshair');
+      const touchLayer = document.getElementById('touchLayer');
+      const bestText = document.getElementById('bestText');
+
+      let width = 640;
+      let height = 360;
+      let isPortraitRotated = false;
+
+      function syncViewport() {
+        const vw = window.innerWidth || 360;
+        const vh = window.innerHeight || 640;
+        isPortraitRotated = vh > vw;
+        width = canvas.width = isPortraitRotated ? vh : vw;
+        height = canvas.height = isPortraitRotated ? vw : vh;
+      }
+      window.addEventListener('resize', syncViewport);
+      syncViewport();
+
+      let bestKills = 0;
+      try { bestKills = Number(localStorage.getItem('st_android_best') || 0) || 0; } catch (_) {}
+      bestText.textContent = String(bestKills);
+
+      let mode = 'menu';
+      let curWep = 'akr';
+      let wave = 1;
+      let kills = 0;
+      let hp = 100;
+      const maxHp = 100;
+
+      const ARENA = 20;
+      let px = 0;
+      let pz = 11;
+      let yaw = 0;
+      let fireCd = 0;
+      let reloadCd = 0;
+      let kick = 0;
+      let flash = 0;
+      let firing = false;
+      let ammo = { akr: 30, mp7: 36, awm: 5 };
+
+      const walls = [
+        { x: -3.5, z: -2.0, w: 3.2, d: 2.0, h: 2.6, color: '#2b3a55' },
+        { x: 0.3,  z: -2.0, w: 3.2, d: 2.0, h: 2.6, color: '#2b3a55' },
+        { x: -10,  z: -8,   w: 4.0, d: 2.4, h: 3.0, color: '#23314d' },
+        { x: 6,    z: -8,   w: 4.0, d: 2.4, h: 3.0, color: '#23314d' },
+        { x: -10,  z: 5,    w: 3.6, d: 2.2, h: 2.5, color: '#23314d' },
+        { x: 6.4,  z: 5,    w: 3.6, d: 2.2, h: 2.5, color: '#23314d' }
+      ];
+
+      let bots = [];
+      let pickups = [];
+      let tracers = [];
+
+      function mapTouchPoint(clientX, clientY) {
+        if (!isPortraitRotated) {
+          return { x: clientX, y: clientY };
+        }
+        const vw = window.innerWidth || 360;
+        return { x: clientY, y: vw - clientX };
+      }
+
+      function updateHud() {
+        document.getElementById('hudLeft').textContent = `Волна: ${wave} | Фраги: ${kills} | Врагов: ${bots.length}`;
+        const w = WEAPONS[curWep];
+        const aStr = reloadCd > 0 ? 'РЕЛОАД...' : `${ammo[curWep]}/${w.mag}`;
+        document.getElementById('hudRight').textContent = `HP: ${Math.max(0, Math.ceil(hp))} | ${w.name}: ${aStr}`;
+      }
+
+      function selectWeapon(wKey) {
+        if (!WEAPONS[wKey]) return;
+        curWep = wKey;
+        reloadCd = 0;
+        WEP_LIST.forEach((k) => {
+          const el = document.getElementById('wep-' + k);
+          if (el) {
+            if (k === wKey) el.classList.add('active');
+            else el.classList.remove('active');
+          }
+        });
+        updateHud();
+      }
+
+      function nextWeapon() {
+        const i = WEP_LIST.indexOf(curWep);
+        selectWeapon(WEP_LIST[(i + 1) % WEP_LIST.length]);
+      }
+
+      function doReload() {
+        if (reloadCd > 0) return;
+        const w = WEAPONS[curWep];
+        if (ammo[curWep] < w.mag) reloadCd = w.reload;
+      }
+
+      function spawnItems() {
+        pickups = [
+          { x: -12, z: 0, kind: 'med', active: true },
+          { x: 12,  z: 0, kind: 'ammo', active: true },
+          { x: 0,   z: -11, kind: 'med', active: true },
+          { x: 0,   z: 11, kind: 'ammo', active: true }
+        ];
+      }
+
+      function spawnBots(w) {
+        const count = Math.min(7, 2 + w);
+        bots = [];
+        for (let i = 0; i < count; i++) {
+          const ang = (i / count) * Math.PI * 2;
+          bots.push({
+            x: Math.cos(ang) * 13,
+            z: Math.sin(ang) * 13,
+            hp: 50 + w * 15,
+            maxHp: 50 + w * 15,
+            speed: 2.2 + Math.min(2.0, w * 0.22),
+            cd: 0.9 + i * 0.3,
+            hitFlash: 0
+          });
+        }
+      }
+
+      function startGame() {
+        syncViewport();
+        wave = 1;
+        kills = 0;
+        hp = maxHp;
+        px = 0;
+        pz = 11;
+        yaw = 0;
+        fireCd = 0;
+        reloadCd = 0;
+        kick = 0;
+        flash = 0;
+        firing = false;
+        ammo = { akr: 30, mp7: 36, awm: 5 };
+        tracers = [];
+        spawnItems();
+        spawnBots(wave);
+        updateHud();
+
+        mode = 'play';
+        menuScreen.classList.add('hidden');
+        pauseScreen.classList.add('hidden');
+        overScreen.classList.add('hidden');
+        hud.style.display = 'flex';
+        crosshair.style.display = 'block';
+        touchLayer.style.display = 'block';
+      }
+
+      function pauseGame() {
+        if (mode !== 'play') return;
+        mode = 'pause';
+        firing = false;
+        pauseScreen.classList.remove('hidden');
+      }
+
+      function resumeGame() {
+        if (mode !== 'pause') return;
+        mode = 'play';
+        pauseScreen.classList.add('hidden');
+      }
+
+      function goMenu() {
+        mode = 'menu';
+        firing = false;
+        hud.style.display = 'none';
+        crosshair.style.display = 'none';
+        touchLayer.style.display = 'none';
+        pauseScreen.classList.add('hidden');
+        overScreen.classList.add('hidden');
+        menuScreen.classList.remove('hidden');
+        bestText.textContent = String(bestKills);
+      }
+
+      function gameOver() {
+        mode = 'over';
+        firing = false;
+        if (kills > bestKills) {
+          bestKills = kills;
+          try { localStorage.setItem('st_android_best', String(bestKills)); } catch (_) {}
+        }
+        hud.style.display = 'none';
+        crosshair.style.display = 'none';
+        touchLayer.style.display = 'none';
+        document.getElementById('overSummary').textContent = `Волна: ${wave} | Фраги: ${kills} | Рекорд: ${bestKills}`;
+        overScreen.classList.remove('hidden');
+      }
+
+      async function enterFullscreen() {
+        try {
+          if (!document.fullscreenElement && appRoot.requestFullscreen) {
+            await appRoot.requestFullscreen();
+          }
+        } catch (_) {}
+        try {
+          if (screen.orientation && screen.orientation.lock) {
+            await screen.orientation.lock('landscape');
+          }
+        } catch (_) {}
+        setTimeout(syncViewport, 120);
+      }
+
+      // Защита от двойного срабатывания touchstart + click (окно 450 мс на каждый элемент)
+      function bindSingleTap(id, fn) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        let lastTs = 0;
+        const trigger = () => {
+          const now = Date.now();
+          if (now - lastTs < 450) return;
+          lastTs = now;
+          fn();
+        };
+        el.addEventListener('touchstart', trigger, { passive: true });
+        el.addEventListener('click', trigger);
+      }
+
+      bindSingleTap('wep-akr', () => selectWeapon('akr'));
+      bindSingleTap('wep-mp7', () => selectWeapon('mp7'));
+      bindSingleTap('wep-awm', () => selectWeapon('awm'));
+      bindSingleTap('startBtn', startGame);
+      bindSingleTap('fsBtn', enterFullscreen);
+      bindSingleTap('resumeBtn', resumeGame);
+      bindSingleTap('menuFromPauseBtn', goMenu);
+      bindSingleTap('retryBtn', startGame);
+      bindSingleTap('menuFromOverBtn', goMenu);
+      bindSingleTap('pauseBtn', pauseGame);
+      bindSingleTap('switchBtn', nextWeapon);
+      bindSingleTap('reloadBtn', doReload);
+
+      const fireBtn = document.getElementById('fireBtn');
+      let fireTouchId = null;
+      fireBtn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const t = e.changedTouches[0];
+        fireTouchId = t.identifier;
+        firing = true;
+      }, { passive: false });
+      fireBtn.addEventListener('touchend', (e) => {
+        for (const t of e.changedTouches) {
+          if (t.identifier === fireTouchId) {
+            fireTouchId = null;
+            firing = false;
+          }
+        }
+      });
+      fireBtn.addEventListener('touchcancel', () => {
+        fireTouchId = null;
+        firing = false;
+      });
+
+      const stickArea = document.getElementById('stickArea');
+      const stickKnob = document.getElementById('stickKnob');
+      let stickTouchId = null;
+      let moveVec = { x: 0, y: 0 };
+
+      function updateStick(dx, dy) {
+        const maxR = 39;
+        const d = Math.hypot(dx, dy);
+        const cl = Math.min(maxR, d);
+        const ang = Math.atan2(dy, dx);
+        stickKnob.style.transform = `translate(${Math.cos(ang) * cl}px, ${Math.sin(ang) * cl}px)`;
+        moveVec.x = d > 6 ? (Math.cos(ang) * cl) / maxR : 0;
+        moveVec.y = d > 6 ? (Math.sin(ang) * cl) / maxR : 0;
+      }
+
+      stickArea.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (stickTouchId !== null) return;
+        const t = e.changedTouches[0];
+        stickTouchId = t.identifier;
+        const pt = mapTouchPoint(t.clientX, t.clientY);
+        const cx = 20 + 64;
+        const cy = height - 18 - 64;
+        updateStick(pt.x - cx, pt.y - cy);
+      }, { passive: false });
+
+      stickArea.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          if (t.identifier === stickTouchId) {
+            const pt = mapTouchPoint(t.clientX, t.clientY);
+            const cx = 20 + 64;
+            const cy = height - 18 - 64;
+            updateStick(pt.x - cx, pt.y - cy);
+          }
+        }
+      }, { passive: false });
+
+      function endStick(e) {
+        for (const t of e.changedTouches) {
+          if (t.identifier === stickTouchId) {
+            stickTouchId = null;
+            updateStick(0, 0);
+          }
+        }
+      }
+      stickArea.addEventListener('touchend', endStick);
+      stickArea.addEventListener('touchcancel', endStick);
+
+      const lookZone = document.getElementById('lookZone');
+      let lookTouchId = null;
+      let lastLookX = 0;
+
+      lookZone.addEventListener('touchstart', (e) => {
+        if (mode !== 'play') return;
+        e.preventDefault();
+        if (lookTouchId !== null) return;
+        const t = e.changedTouches[0];
+        lookTouchId = t.identifier;
+        lastLookX = mapTouchPoint(t.clientX, t.clientY).x;
+      }, { passive: false });
+
+      lookZone.addEventListener('touchmove', (e) => {
+        if (mode !== 'play') return;
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          if (t.identifier === lookTouchId) {
+            const curX = mapTouchPoint(t.clientX, t.clientY).x;
+            const dx = curX - lastLookX;
+            lastLookX = curX;
+            yaw += dx * 0.007;
+          }
+        }
+      }, { passive: false });
+
+      function endLook(e) {
+        for (const t of e.changedTouches) {
+          if (t.identifier === lookTouchId) loo
